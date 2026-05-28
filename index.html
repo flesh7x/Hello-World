@@ -12,6 +12,9 @@
         --gold: #ffd15c;
         --teal: #42d9c8;
         --pink: #ff6d95;
+        --fire-red: #ff2d16;
+        --fire-orange: #ff8a12;
+        --fire-yellow: #ffe05a;
       }
 
       * {
@@ -78,20 +81,68 @@
           0 0 18px rgba(255, 209, 92, 0.42);
       }
 
-      .layer:nth-child(n + 2) {
+      .layer:nth-of-type(n + 2) {
         color: #cf7e22;
       }
 
-      .layer:nth-child(n + 12) {
+      .layer:nth-of-type(n + 12) {
         color: #82421f;
       }
 
-      .layer:first-child {
+      .layer:first-of-type {
         color: var(--text);
         text-shadow:
           0 0 10px rgba(255, 244, 220, 0.45),
-          0 0 28px rgba(255, 209, 92, 0.52),
-          0 0 58px rgba(66, 217, 200, 0.24);
+          0 0 28px rgba(255, 138, 18, 0.72),
+          0 0 58px rgba(255, 45, 22, 0.44);
+      }
+
+      .fire {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: min(98vw, 1060px);
+        height: clamp(180px, 31vw, 360px);
+        pointer-events: none;
+        transform: translate3d(-50%, -48%, -118px);
+        transform-style: preserve-3d;
+        filter: saturate(1.35) contrast(1.08);
+      }
+
+      .fire::before {
+        content: "";
+        position: absolute;
+        inset: 34% 4% 0;
+        border-radius: 50%;
+        background:
+          radial-gradient(ellipse at center, rgba(255, 138, 18, 0.58), rgba(255, 45, 22, 0.28) 42%, transparent 74%);
+        filter: blur(34px);
+        opacity: 0.85;
+        animation: glow 1.2s ease-in-out infinite alternate;
+      }
+
+      .fire-canvas {
+        position: absolute;
+        inset: -8% -4% -3%;
+        width: 108%;
+        height: 111%;
+        mix-blend-mode: screen;
+      }
+
+      .ember {
+        position: absolute;
+        left: calc(var(--x) * 1%);
+        bottom: 24%;
+        width: clamp(5px, 0.8vw, 10px);
+        height: clamp(5px, 0.8vw, 10px);
+        border-radius: 50%;
+        background: var(--fire-yellow);
+        box-shadow:
+          0 0 12px rgba(255, 224, 90, 0.9),
+          0 0 24px rgba(255, 45, 22, 0.7);
+        opacity: 0;
+        animation: ember 2.3s linear infinite;
+        animation-delay: calc(var(--delay) * -1s);
       }
 
       .ring {
@@ -197,6 +248,29 @@
         }
       }
 
+      @keyframes glow {
+        to {
+          opacity: 0.62;
+          transform: scale(1.06, 0.94);
+        }
+      }
+
+      @keyframes ember {
+        0% {
+          opacity: 0;
+          transform: translate(-50%, 0) scale(0.5);
+        }
+
+        18% {
+          opacity: 0.95;
+        }
+
+        100% {
+          opacity: 0;
+          transform: translate(calc(-50% + var(--drift) * 1px), -180px) scale(0.15);
+        }
+      }
+
       @keyframes twinkle {
         to {
           opacity: 0.35;
@@ -213,6 +287,12 @@
         .layer {
           font-size: clamp(2.15rem, 15vw, 4.7rem);
         }
+
+        .fire {
+          width: 108vw;
+          height: 250px;
+          transform: translate3d(-50%, -46%, -112px);
+        }
       }
     </style>
   </head>
@@ -222,7 +302,16 @@
       <div class="stage" aria-label="Hello World rotando en 3D">
         <div class="ring" aria-hidden="true"></div>
         <div class="orbit" aria-hidden="true"></div>
-        <div class="hello" id="hello"></div>
+        <div class="hello" id="hello">
+          <div class="fire" aria-hidden="true">
+            <canvas class="fire-canvas" id="fireCanvas"></canvas>
+            <span class="ember" style="--x: 18; --drift: -34; --delay: 0.2"></span>
+            <span class="ember" style="--x: 34; --drift: 26; --delay: 0.9"></span>
+            <span class="ember" style="--x: 48; --drift: -18; --delay: 1.5"></span>
+            <span class="ember" style="--x: 63; --drift: 30; --delay: 0.5"></span>
+            <span class="ember" style="--x: 76; --drift: -24; --delay: 1.2"></span>
+          </div>
+        </div>
       </div>
       <div class="floor" aria-hidden="true"></div>
       <span class="spark" aria-hidden="true"></span>
@@ -242,6 +331,102 @@
         layer.textContent = "Hello World";
         hello.appendChild(layer);
       }
+
+      const fireCanvas = document.querySelector("#fireCanvas");
+      const ctx = fireCanvas.getContext("2d");
+      const tongues = Array.from({ length: 36 }, (_, index) => ({
+        x: (index + 0.5) / 36,
+        height: 0.35 + Math.random() * 0.58,
+        width: 0.035 + Math.random() * 0.045,
+        phase: Math.random() * Math.PI * 2,
+        speed: 1.6 + Math.random() * 1.9,
+        lean: -0.08 + Math.random() * 0.16
+      }));
+
+      let fireWidth = 0;
+      let fireHeight = 0;
+
+      const resizeFire = () => {
+        const rect = fireCanvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        fireWidth = Math.max(1, Math.floor(rect.width * ratio));
+        fireHeight = Math.max(1, Math.floor(rect.height * ratio));
+        fireCanvas.width = fireWidth;
+        fireCanvas.height = fireHeight;
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        fireWidth = rect.width;
+        fireHeight = rect.height;
+      };
+
+      const drawFlameTongue = (x, baseY, width, height, sway, alpha) => {
+        const tipX = x + sway;
+        const tipY = baseY - height;
+        const leftX = x - width * (0.55 + Math.random() * 0.08);
+        const rightX = x + width * (0.55 + Math.random() * 0.08);
+        const midY = baseY - height * 0.48;
+
+        const gradient = ctx.createLinearGradient(x, baseY, tipX, tipY);
+        gradient.addColorStop(0, `rgba(172, 18, 8, ${alpha * 0.96})`);
+        gradient.addColorStop(0.34, `rgba(255, 74, 10, ${alpha})`);
+        gradient.addColorStop(0.68, `rgba(255, 149, 18, ${alpha * 0.92})`);
+        gradient.addColorStop(1, `rgba(255, 232, 92, ${alpha * 0.2})`);
+
+        ctx.beginPath();
+        ctx.moveTo(x, baseY + 8);
+        ctx.bezierCurveTo(leftX, baseY - height * 0.16, leftX + sway * 0.35, midY, tipX, tipY);
+        ctx.bezierCurveTo(rightX + sway * 0.35, midY, rightX, baseY - height * 0.16, x, baseY + 8);
+        ctx.closePath();
+        ctx.fillStyle = gradient;
+        ctx.shadowColor = "rgba(255, 80, 12, 0.9)";
+        ctx.shadowBlur = 18;
+        ctx.fill();
+
+        const innerWidth = width * 0.38;
+        const innerHeight = height * 0.55;
+        const innerGradient = ctx.createLinearGradient(x, baseY, tipX, baseY - innerHeight);
+        innerGradient.addColorStop(0, `rgba(255, 232, 92, ${alpha * 0.72})`);
+        innerGradient.addColorStop(0.68, `rgba(255, 168, 24, ${alpha * 0.44})`);
+        innerGradient.addColorStop(1, "rgba(255, 232, 92, 0)");
+
+        ctx.beginPath();
+        ctx.moveTo(x, baseY);
+        ctx.bezierCurveTo(x - innerWidth, baseY - innerHeight * 0.2, x - innerWidth * 0.15, baseY - innerHeight * 0.62, tipX * 0.35 + x * 0.65, baseY - innerHeight);
+        ctx.bezierCurveTo(x + innerWidth * 0.25, baseY - innerHeight * 0.58, x + innerWidth, baseY - innerHeight * 0.18, x, baseY);
+        ctx.closePath();
+        ctx.fillStyle = innerGradient;
+        ctx.shadowBlur = 8;
+        ctx.fill();
+      };
+
+      const drawFire = (time) => {
+        ctx.clearRect(0, 0, fireWidth, fireHeight);
+        ctx.globalCompositeOperation = "lighter";
+
+        const baseY = fireHeight * 0.88;
+        const baseGlow = ctx.createRadialGradient(fireWidth / 2, baseY, 0, fireWidth / 2, baseY, fireWidth * 0.48);
+        baseGlow.addColorStop(0, "rgba(255, 112, 12, 0.5)");
+        baseGlow.addColorStop(0.48, "rgba(255, 45, 12, 0.22)");
+        baseGlow.addColorStop(1, "rgba(255, 45, 12, 0)");
+        ctx.fillStyle = baseGlow;
+        ctx.fillRect(0, 0, fireWidth, fireHeight);
+
+        tongues.forEach((tongue, index) => {
+          const wave = Math.sin(time * tongue.speed + tongue.phase);
+          const flicker = 0.82 + Math.sin(time * (tongue.speed * 1.7) + index) * 0.18;
+          const x = fireWidth * tongue.x + wave * 18;
+          const height = fireHeight * tongue.height * flicker;
+          const width = fireWidth * tongue.width * (1 + Math.cos(time * tongue.speed + index) * 0.16);
+          const sway = fireWidth * tongue.lean + wave * 24;
+          drawFlameTongue(x, baseY, width, height, sway, 0.7 + Math.random() * 0.18);
+        });
+
+        ctx.globalCompositeOperation = "source-over";
+        requestAnimationFrame((nextTime) => drawFire(nextTime / 1000));
+      };
+
+      window.addEventListener("resize", resizeFire);
+      resizeFire();
+      requestAnimationFrame((time) => drawFire(time / 1000));
     </script>
   </body>
 </html>
